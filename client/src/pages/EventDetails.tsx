@@ -797,11 +797,19 @@ export default function EventDetails() {
     return { desconto, priceEach: escolhida.priceEach, minQty: escolhida.minQty, aplicado: desconto > 0 };
   };
 
-  // Aplica o MELHOR entre cupom e desconto por quantidade (não acumula), igual ao backend.
-  const calcularDesconto = (subtotal: number) => Math.max(
-    calcularDescontoCupom(subtotal),
-    calcularDescontoQuantidade(subtotal).desconto,
-  );
+  // Por padrão aplica o MELHOR entre cupom e desconto por quantidade (não acumula),
+  // igual ao backend. Cupom marcado como acumulável (cumulativeWithQuantity) SOMA:
+  // aplica a faixa de quantidade primeiro e o cupom sobre o subtotal já descontado.
+  const calcularDesconto = (subtotal: number) => {
+    const infoQtd = calcularDescontoQuantidade(subtotal);
+    const acumulavel = Boolean(cupomValido?.cumulativeWithQuantity);
+    if (acumulavel && infoQtd.aplicado) {
+      const subtotalDescontado = Math.max(0, subtotal - infoQtd.desconto);
+      const descontoCupom = Math.min(subtotalDescontado, calcularDescontoCupom(subtotalDescontado));
+      return Math.min(subtotal, infoQtd.desconto + descontoCupom);
+    }
+    return Math.max(calcularDescontoCupom(subtotal), infoQtd.desconto);
+  };
 
   // Bandeira detectada pelos dígitos do cartão (repasse exato por bandeira).
   // Fallback 'visa' pré-visualiza o valor antes de o cartão ser digitado; ao
@@ -1463,9 +1471,12 @@ export default function EventDetails() {
   // Origem do desconto exibido: quantidade vence em empate (backend não consome cupom à toa).
   const infoDescontoQtd = calcularDescontoQuantidade(subtotal);
   const descontoCupomValor = calcularDescontoCupom(subtotal);
+  const acumulouCupom = Boolean(cupomValido?.cumulativeWithQuantity) && infoDescontoQtd.aplicado && descontoCupomValor > 0;
   const descontoOrigem = desconto <= 0
     ? null
-    : (infoDescontoQtd.aplicado && infoDescontoQtd.desconto >= descontoCupomValor ? 'quantidade' : 'cupom');
+    : acumulouCupom
+      ? 'quantidade+cupom'
+      : (infoDescontoQtd.aplicado && infoDescontoQtd.desconto >= descontoCupomValor ? 'quantidade' : 'cupom');
   // Adicionais/bônus: somam por cima do ingresso, fora de desconto e cupom.
   const addonsSelecionados = (evento?.addons || [])
     .map((a) => ({ ...a, quantidade: Math.max(0, Math.floor(addonQty[a.id] || 0)) }))
@@ -2356,7 +2367,9 @@ export default function EventDetails() {
                         <Tag className="h-3.5 w-3.5" />
                         {descontoOrigem === 'quantidade'
                           ? `Desconto (${infoDescontoQtd.minQty}+ ingressos)`
-                          : 'Cupom'}
+                          : descontoOrigem === 'quantidade+cupom'
+                            ? `Desconto (${infoDescontoQtd.minQty}+ ingressos) + Cupom`
+                            : 'Cupom'}
                       </span>
                       <span className="text-green-700 tabular-nums">
                         − R$ {Math.min(desconto, subtotal).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -2830,7 +2843,9 @@ export default function EventDetails() {
                             <Tag className="h-3.5 w-3.5" />
                             {descontoOrigem === 'quantidade'
                               ? `Desconto (${infoDescontoQtd.minQty}+ ingressos)`
-                              : 'Cupom'}
+                              : descontoOrigem === 'quantidade+cupom'
+                                ? `Desconto (${infoDescontoQtd.minQty}+ ingressos) + Cupom`
+                                : 'Cupom'}
                           </span>
                           <span className="text-green-700 tabular-nums">− R$ {Math.min(desconto, subtotal).toFixed(2)}</span>
                         </div>
