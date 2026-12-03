@@ -31,6 +31,8 @@ interface Registration {
     startDate?: string | null;
     location: string;
     sectorUpgradeEnabled?: boolean;
+    // Batismo: evento anual — a data do evento não é a data do batismo da pessoa.
+    isBaptism?: boolean;
   };
   attendees: Array<{
     id: string;
@@ -324,10 +326,12 @@ export default function Ticket() {
                   <h2 className="text-2xl font-bold leading-tight">
                     {registration.event.title}
                   </h2>
-                  <div className="flex items-center gap-2 text-sm text-white/90">
-                    <Calendar className="w-4 h-4" />
-                    <span>{eventDateLabel}</span>
-                  </div>
+                  {!registration.event.isBaptism && (
+                    <div className="flex items-center gap-2 text-sm text-white/90">
+                      <Calendar className="w-4 h-4" />
+                      <span>{eventDateLabel}</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 text-sm text-white/90">
                     <MapPin className="w-4 h-4" />
                     <span>{registration.event.location}</span>
